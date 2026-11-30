@@ -378,6 +378,20 @@ function slab(x0, x1, y0, y1, z0, z1, mat, opts = {}) {
   const g = opts.uv ? boxUV(x1 - x0, y1 - y0, z1 - z0, opts.uv) : new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
   return add(g, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, opts);
 }
+// The elevator runs through a hole in every slab it passes, so nothing slides through the cabin while you ride.
+const SHAFT_HOLE = { x0: 10.5, x1: 13.5, z0: 43.75, z1: 47 };
+function holedSlab(x0, x1, y0, y1, z0, z1, mat, opts = {}, piece = slab) {
+  const h = SHAFT_HOLE;
+  if (!(h.x0 > x0 && h.x1 < x1 && h.z0 > z0 && h.z1 <= z1)) return piece(x0, x1, y0, y1, z0, z1, mat, opts);
+  piece(x0, x1, y0, y1, z0, h.z0, mat, opts); if (h.z1 < z1) piece(x0, x1, y0, y1, h.z1, z1, mat, opts);
+  piece(x0, h.x0, y0, y1, h.z0, h.z1, mat, opts); piece(h.x1, x1, y0, y1, h.z0, h.z1, mat, opts);
+}
+// Drop a box's top and bottom faces (BoxGeometry face order: +x, -x, +y, -y, +z, -z).
+function openBox(g) {
+  const idx = g.index.array, keep = [];
+  for (const gr of g.groups) if (gr.materialIndex !== 2 && gr.materialIndex !== 3) for (let i = gr.start; i < gr.start + gr.count; i++) keep.push(idx[i]);
+  g.setIndex(keep); g.clearGroups(); return g;
+}
 const lam = (hex, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: C(hex) }, o));
 
 // ---------- canvas textures ----------
@@ -483,11 +497,14 @@ const treeSpots = [];
 const towerMat = officeMats[2];
 {
   // shaft of the tower above the lobby
-  add(boxUV(30, ROOF - 1.6 - LOBBY_TOP, 30, 3, 3.5, [0.5, 0.97]), towerMat, 0, (ROOF - 1.6 + LOBBY_TOP) / 2, 45);
+  const body = openBox(boxUV(30, ROOF - 1.6 - LOBBY_TOP, 30, 3, 3.5, [0.5, 0.97]));
+  add(body, towerMat, 0, (ROOF - 1.6 + LOBBY_TOP) / 2, 45);
+  holedSlab(TW.x0, TW.x1, LOBBY_TOP, LOBBY_TOP + 0.3, TW.z0, TW.z1, towerMat, {}, (x0, x1, y0, y1, z0, z1, mat) =>
+    add(boxUV(x1 - x0, y1 - y0, z1 - z0, 3, 3.5, [0.5, 0.97]), mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
   col(TW.x0, TW.x1, TW.z0, TW.z1, LOBBY_TOP, ROOF - 1.6);
   // roof slab around the pool, pavers on top
   const roofMats = [M.concrete, M.concrete, M.paver, M.concrete, M.concrete, M.concrete];
-  const rs = (x0, x1, z0, z1) => slab(x0, x1, ROOF - 1.6, ROOF, z0, z1, roofMats, { uv: 1.5, cast: true });
+  const rs = (x0, x1, z0, z1) => holedSlab(x0, x1, ROOF - 1.6, ROOF, z0, z1, roofMats, { uv: 1.5, cast: true });
   rs(TW.x0, TW.x1, TW.z0, POOL.z0); rs(TW.x0, TW.x1, POOL.z1, TW.z1); rs(TW.x0, POOL.x0, POOL.z0, POOL.z1); rs(POOL.x1, TW.x1, POOL.z0, POOL.z1);
   slab(POOL.x0, POOL.x1, ROOF - 1.6, ROOF - 1.4, POOL.z0, POOL.z1, M.tile, { uv: 1, cast: false });
   // pool lining and coping
@@ -546,7 +563,7 @@ const towerMat = officeMats[2];
 
   // ---- penthouse ----
   const F = PH_FLOOR, TOP = F + 3.6;
-  slab(PH.x0, PH.x1, ROOF, F, PH.z0, PH.z1, M.wood, { uv: 2, cast: false });
+  holedSlab(PH.x0, PH.x1, ROOF, F, PH.z0, PH.z1, M.wood, { uv: 2, cast: false });
   slab(BAL.x0, BAL.x1, ROOF - 0.3, F, BAL.z0, BAL.z1, [M.concrete, M.concrete, M.paver, M.concrete, M.concrete, M.concrete], { uv: 1.5 });
   slab(PH.x0 - 0.2, PH.x1 + 0.2, TOP, TOP + 0.3, PH.z0 - 0.2, PH.z1 + 0.2, M.white);
   const wall = (x0, x1, z0, z1, y0 = F, y1 = TOP, mat = M.white) => { slab(x0, x1, y0, y1, z0, z1, mat); col(x0, x1, z0, z1, y0, y1); };
@@ -642,7 +659,8 @@ const cabinDoors = [], landingDoors = [[], []];
   add(new THREE.TubeGeometry(rc, 40, 0.025, 6, false), M.steel, 0, 0, 0, { parent: cabin, cast: false });
   for (const s of [-1, 1]) cabinDoors.push(add(new THREE.BoxGeometry(1.06, 2.5, 0.04), M.liftDoor, 12 + s * 0.5, 1.2, CAB.z0 - 0.04, { parent: cabin, cast: false }));
   for (const l of [0, 1]) for (const s of [-1, 1]) landingDoors[l].push(add(new THREE.BoxGeometry(1.0, 2.4, 0.05), M.liftDoor, 12 + s * 0.5, LV[l] + 1.2, 43.4, { cast: false }));
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.3, ROOF - 0.2 - LOBBY_TOP, 3.4), lam('#3b3f43', { side: THREE.BackSide }));
+  const shaftGeo = openBox(new THREE.BoxGeometry(3.3, ROOF - 0.2 - LOBBY_TOP, 3.4)); // open ends: the cabin passes through them
+  const shaft = new THREE.Mesh(shaftGeo, lam('#3b3f43', { side: THREE.BackSide }));
   shaft.position.set(cx, (LOBBY_TOP + ROOF - 0.2) / 2, cz - 0.1); scene.add(shaft);
   const cl = new THREE.PointLight(C('#fff4e0'), 0.5, 5, 2); cl.position.set(cx, 2.3, cz); cabin.add(cl);
 }
@@ -1772,7 +1790,7 @@ Music.extras = function (t, s) {
 };
 function updateDelights(dt, t) { for (const u of updaters) u(dt, t); }
 
-window.__solmar = { player, elev, elevCall, dog, shells, interacts };
+window.__solmar = { player, elev, elevCall, dog, shells, interacts, scene, cabin };
 const SPOTS = { lighthouse: [300, shoreZ(300) + 14, 22], fountain: [132, 133, 14], lookout: [30, 520, 14] };
 
 // ---------- loop ----------
