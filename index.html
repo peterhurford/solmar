@@ -552,7 +552,7 @@ const towerMat = officeMats[2];
   const wall = (x0, x1, z0, z1, y0 = F, y1 = TOP, mat = M.white) => { slab(x0, x1, y0, y1, z0, z1, mat); col(x0, x1, z0, z1, y0, y1); };
   wall(PH.x0 - 0.15, PH.x0 + 0.15, PH.z0, 38); wall(PH.x0 - 0.15, PH.x0 + 0.15, 39.8, PH.z1);
   slab(PH.x0 - 0.15, PH.x0 + 0.15, F + 2.4, TOP, 38, 39.8, M.white);
-  slab(PH.x0 - 0.2, PH.x0 + 0.2, F, F + 2.45, 37.9, 38.0, M.dark); slab(PH.x0 - 0.2, PH.x0 + 0.2, F, F + 2.45, 39.8, 39.9, M.dark);
+  slab(PH.x0 - 0.2, PH.x0 + 0.2, F, F + 2.45, 37.9, 38.06, M.dark); slab(PH.x0 - 0.2, PH.x0 + 0.2, F, F + 2.45, 39.74, 39.9, M.dark);
   wall(PH.x0, PH.x1, PH.z1 - 0.15, PH.z1 + 0.15);
   // glass to the sea (with an opening onto the balcony) and to the city
   const glassWall = (x0, x1, z0, z1, ry) => {
@@ -648,6 +648,8 @@ const cabinDoors = [], landingDoors = [[], []];
 }
 const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 function inCab(feet = player.feet) { return inRect(player.x, player.z, CAB) && Math.abs(feet - elev.y) < 0.6; }
+// Anyone standing inside the cabin footprint near its floor rides along; generous so you can never be left hanging in the shaft.
+function aboard() { return inRect(player.x, player.z, { x0: CAB.x0 - 0.1, x1: CAB.x1 + 0.1, z0: CAB.z0 - 0.4, z1: CAB.z1 + 0.1 }) && Math.abs(player.feet - elev.y) < 1.2; }
 function elevCall(target) {
   if (elev.state !== 'idle') return;
   if (target === elev.level) return;
@@ -656,8 +658,9 @@ function elevCall(target) {
 function updateElevator(dt) {
   if (elev.state === 'closing') {
     elev.door -= dt / 1.3;
-    if (elev.door <= 0) { elev.door = 0; elev.state = 'moving'; elev.t = 0; elev.from = LV[elev.level]; elev.to = LV[elev.target]; elev.riding = inCab(); }
+    if (elev.door <= 0) { elev.door = 0; elev.state = 'moving'; elev.t = 0; elev.from = LV[elev.level]; elev.to = LV[elev.target]; elev.riding = aboard(); }
   } else if (elev.state === 'moving') {
+    if (!elev.riding && aboard()) elev.riding = true;
     elev.t += dt / 13;
     const t = Math.min(1, elev.t); elev.y = elev.from + (elev.to - elev.from) * ease(t);
     if (elev.t >= 1) { elev.y = elev.to; elev.level = elev.target; elev.state = 'opening'; elev.riding = false; Music.chime(); }
