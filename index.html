@@ -365,12 +365,13 @@ function makeInst(geo, mat, count, shadow = true) {
   const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count));
   m.count = count; m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m;
 }
+let cabinRef = null;
 function add(geo, mat, x, y, z, opts = {}) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
   if (opts.ry) m.rotation.y = opts.ry;
   if (opts.rx) m.rotation.x = opts.rx;
   if (opts.rz) m.rotation.z = opts.rz;
-  m.castShadow = opts.cast !== false; m.receiveShadow = true; (opts.parent || scene).add(m); return m;
+  m.castShadow = opts.cast !== false; m.receiveShadow = opts.receive !== false && !(mat && mat.transparent) && opts.parent !== cabinRef; (opts.parent || scene).add(m); return m;
 }
 // Axis-aligned box by its extents.
 function slab(x0, x1, y0, y1, z0, z1, mat, opts = {}) {
@@ -601,7 +602,7 @@ const towerMat = officeMats[2];
   // ---- elevator core, top and bottom landings ----
   for (const [l, y0, y1] of [[1, F, TOP], [0, FLOOR_G, LOBBY_TOP]]) {
     const mat = l ? M.white : M.stone;
-    wall(10.25, 10.55, 43.5, 47, y0, y1, mat); wall(13.45, 13.75, 43.5, 47, y0, y1, mat);
+    wall(10.25, 10.55, 43.75, 47, y0, y1, mat); wall(13.45, 13.75, 43.75, 47, y0, y1, mat);
     if (!l) wall(10.25, 13.75, 46.85, 47.15, y0, y1, mat);
     wall(10.25, 11, 43.45, 43.75, y0, y1, mat); wall(13, 13.75, 43.45, 43.75, y0, y1, mat);
     slab(11, 13, y0 + 2.4, y1, 43.45, 43.75, mat);
@@ -626,21 +627,23 @@ const towerMat = officeMats[2];
 
 // ---------- elevator cabin ----------
 const elev = { y: PH_FLOOR, level: 1, target: 1, state: 'idle', door: 1, t: 0, from: 0, to: 0, riding: false };
-const cabin = new THREE.Group(); scene.add(cabin);
+const cabin = new THREE.Group(); scene.add(cabin); cabinRef = cabin;
 const cabinDoors = [], landingDoors = [[], []];
 {
   const cx = (CAB.x0 + CAB.x1) / 2, cz = (CAB.z0 + CAB.z1) / 2, H = 2.55;
   const pane = (w, h, x, y, z, ry, mat = M.lift) => add(new THREE.PlaneGeometry(w, h), mat, x, y, z, { ry, parent: cabin, cast: false });
-  add(new THREE.BoxGeometry(2.8, 0.08, 2.9), lam('#8f9396'), cx, -0.04, cz, { parent: cabin, cast: false });
-  add(new THREE.BoxGeometry(2.8, 0.08, 2.9), lam('#e9eae8', { emissive: C('#4a4a46') }), cx, H + 0.04, cz, { parent: cabin, cast: false });
-  pane(2.8, H, cx, H / 2, CAB.z1, Math.PI); pane(2.9, H, CAB.x0, H / 2, cz, Math.PI / 2); pane(2.9, H, CAB.x1, H / 2, cz, -Math.PI / 2);
-  pane(0.4, H, 10.8, H / 2, CAB.z0, 0); pane(0.4, H, 13.2, H / 2, CAB.z0, 0); pane(2.0, 0.15, 12, 2.47, CAB.z0, 0);
+  add(new THREE.BoxGeometry(2.9, 0.12, 3.1), lam('#8f9396'), cx, -0.052, cz - 0.08, { parent: cabin, cast: false });
+  add(new THREE.BoxGeometry(2.9, 0.12, 3.1), lam('#e9eae8', { emissive: C('#4a4a46') }), cx, H + 0.04, cz - 0.08, { parent: cabin, cast: false });
+  pane(2.9, H + 0.2, cx, H / 2, CAB.z1, Math.PI); pane(3.0, H + 0.2, CAB.x0, H / 2, cz - 0.05, Math.PI / 2); pane(3.0, H + 0.2, CAB.x1, H / 2, cz - 0.05, -Math.PI / 2);
+  pane(0.5, H + 0.2, 10.8, H / 2, CAB.z0, 0); pane(0.5, H + 0.2, 13.2, H / 2, CAB.z0, 0); pane(2.2, 0.3, 12, 2.5, CAB.z0, 0);
   const panelTex = canvasTex(64, 160, (x) => { x.fillStyle = '#3a4450'; x.fillRect(0, 0, 64, 160); for (let r = 0; r < 6; r++) for (let c = 0; c < 2; c++) { x.fillStyle = r === 0 && c === 0 ? '#f2c14e' : '#e9ecef'; x.beginPath(); x.arc(20 + c * 24, 24 + r * 22, 7, 0, 7); x.fill(); } }, false);
   add(new THREE.PlaneGeometry(0.34, 0.85), new THREE.MeshBasicMaterial({ map: panelTex }), CAB.x1 - 0.02, 1.35, 44.7, { ry: -Math.PI / 2, parent: cabin, cast: false });
   const rc = new THREE.CatmullRomCurve3([new THREE.Vector3(CAB.x0 + 0.12, 0.95, 44.3), new THREE.Vector3(CAB.x0 + 0.12, 0.95, CAB.z1 - 0.12), new THREE.Vector3(CAB.x1 - 0.12, 0.95, CAB.z1 - 0.12), new THREE.Vector3(CAB.x1 - 0.12, 0.95, 45.6)], false, 'catmullrom', 0.01);
   add(new THREE.TubeGeometry(rc, 40, 0.025, 6, false), M.steel, 0, 0, 0, { parent: cabin, cast: false });
-  for (const s of [-1, 1]) cabinDoors.push(add(new THREE.BoxGeometry(1.0, 2.4, 0.04), M.liftDoor, 12 + s * 0.5, 1.2, CAB.z0 - 0.04, { parent: cabin, cast: false }));
+  for (const s of [-1, 1]) cabinDoors.push(add(new THREE.BoxGeometry(1.06, 2.5, 0.04), M.liftDoor, 12 + s * 0.5, 1.2, CAB.z0 - 0.04, { parent: cabin, cast: false }));
   for (const l of [0, 1]) for (const s of [-1, 1]) landingDoors[l].push(add(new THREE.BoxGeometry(1.0, 2.4, 0.05), M.liftDoor, 12 + s * 0.5, LV[l] + 1.2, 43.4, { cast: false }));
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.3, ROOF - 0.2 - LOBBY_TOP, 3.4), lam('#3b3f43', { side: THREE.BackSide }));
+  shaft.position.set(cx, (LOBBY_TOP + ROOF - 0.2) / 2, cz - 0.1); scene.add(shaft);
   const cl = new THREE.PointLight(C('#fff4e0'), 0.5, 5, 2); cl.position.set(cx, 2.3, cz); cabin.add(cl);
 }
 const ease = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -1776,6 +1779,8 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
+const SHADOW_TEXEL = 160 / 2048, shadowFocus = new THREE.Vector3();
+const lightViewInv = new THREE.Matrix4().lookAt(SUN.clone().normalize(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)), lightView = lightViewInv.clone().invert();
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   timeU.value = t;
@@ -1786,9 +1791,12 @@ function frame() {
   updateCars(dt);
   updateDelights(dt, t);
   sky.position.copy(camera.position);
-  const snap = 8, cx = Math.round(player.x / snap) * snap, cz = Math.round(player.z / snap) * snap, cy = Math.round(player.feet / snap) * snap;
-  sunLight.target.position.set(cx, cy, cz); sunLight.target.updateMatrixWorld();
-  sunLight.position.set(cx + SUN.x * 350, cy + SUN.y * 350, cz + SUN.z * 350);
+  // Snap the shadow frustum to whole shadow-map texels in light space, so shadow edges never crawl or shimmer as you move.
+  shadowFocus.set(player.x, player.feet, player.z).applyMatrix4(lightView);
+  shadowFocus.x = Math.round(shadowFocus.x / SHADOW_TEXEL) * SHADOW_TEXEL; shadowFocus.y = Math.round(shadowFocus.y / SHADOW_TEXEL) * SHADOW_TEXEL;
+  shadowFocus.applyMatrix4(lightViewInv);
+  sunLight.target.position.copy(shadowFocus); sunLight.target.updateMatrixWorld();
+  sunLight.position.copy(shadowFocus).addScaledVector(SUN, 350);
   for (const f of floaters) {
     if (f.jet) { f.g.scale.set(1 + Math.sin(t * 3) * 0.05, 1 + Math.sin(t * 2.1) * 0.08, 1 + Math.sin(t * 3) * 0.05); continue; }
     const p = f.g.position; p.y = f.buoy ? waveAt(p.x, p.z, t) : Math.sin(t * 0.7 + f.ph) * 0.06; if (!f.buoy) f.g.rotation.z = Math.sin(t * 0.5 + f.ph) * 0.03;
