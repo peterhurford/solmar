@@ -609,7 +609,7 @@ const towerMat = officeMats[2];
   slab(10.9, 13.1, F + 0.74, F + 0.79, 34, 36.2, M.dark); for (const [lx, lz] of [[11, 34.1], [13, 34.1], [11, 36.1], [13, 36.1]]) slab(lx - 0.04, lx + 0.04, F, F + 0.74, lz - 0.04, lz + 0.04, M.dark);
   for (const [cx, cz, r] of [[10.5, 34.6, 0], [10.5, 35.6, 0], [13.5, 34.6, 1], [13.5, 35.6, 1]]) { slab(cx - 0.22, cx + 0.22, F + 0.42, F + 0.47, cz - 0.22, cz + 0.22, M.dark); slab(r ? cx + 0.18 : cx - 0.22, r ? cx + 0.22 : cx - 0.18, F + 0.42, F + 0.95, cz - 0.22, cz + 0.22, M.dark); }
   col(10.2, 13.8, 33.8, 36.4, F, F + 0.8);
-  slab(5, 9.5, F, F + 0.45, 31.25, 31.6, M.white); col(5, 9.5, 31.2, 31.7, F, F + 0.5);
+  slab(8.4, 12.4, F, F + 0.45, 31.25, 31.6, M.white); col(8.4, 12.4, 31.2, 31.7, F, F + 0.5);
   add(new THREE.CylinderGeometry(0.4, 0.32, 0.7, 12), M.pot, 13.3, F + 0.35, 31.8); col(12.9, 13.7, 31.4, 32.2, F, F + 2);
   palmSpots.push([13.3, 31.8, F + 0.65, 0.27]);
   add(new THREE.CylinderGeometry(0.35, 0.28, 0.6, 12), M.pot, 4.7, F + 0.3, 46.3);
